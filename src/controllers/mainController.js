@@ -34,7 +34,6 @@ exports.login = async (req, res) => {
         console.log("3. Usuario encontrado en BD:", usuario.username);
         console.log("4. Hash en BD:", usuario.password_hash);
 
-        // Limpiamos posibles espacios accidentales al escribir
         const passwordLimpia = password.trim();
         const coincide = await bcrypt.compare(passwordLimpia, usuario.password_hash);
         console.log("5. ¿Coincide la contraseña?:", coincide);
@@ -96,7 +95,7 @@ exports.getResidentesPorPlanta = async (req, res) => {
 };
 
 // ----------------------------------------------------
-// 3. MEDICACIÓN Y SÁBANA HORARIA
+// 3. MEDICACIÓN Y HORARIO
 // ----------------------------------------------------
 exports.firmarTomaMedicacion = async (req, res) => {
     try {
@@ -333,20 +332,19 @@ exports.getHistorialResidente = async (req, res) => {
 exports.getMedicacionResidente = async (req, res) => {
     try {
         const { id } = req.params;
-        // Si Android no manda fecha, usamos la de hoy por defecto
         const fecha = req.query.fecha || new Date().toISOString().split('T')[0]; 
 
         // 1. Obtenemos las pautas teóricas base del residente
         const [pautas] = await db.query(`SELECT * FROM pautas_medicacion WHERE residente_id = ?`, [id]);
 
-        // 2. Obtenemos QUÉ se le ha dado realmente en ESA FECHA concreta
+        // 2. Obtenemos que se le ha dado realmente en esa fecha
         const [administraciones] = await db.query(
             `SELECT pauta_id, toma FROM administraciones_medicacion 
              WHERE residente_id = ? AND DATE(fecha_hora) = ?`,
             [id, fecha]
         );
 
-        // 3. Creamos un mapa rápido de lo administrado para cruzarlo
+        // 3. Creamos un mapa de lo administrado
         const adminMap = {};
         administraciones.forEach(admin => {
             if (!adminMap[admin.pauta_id]) adminMap[admin.pauta_id] = {};
@@ -362,7 +360,6 @@ exports.getMedicacionResidente = async (req, res) => {
             pauta_cena: row.pauta_cena === 1,
             pauta_noche: row.pauta_noche === 1,
             
-            // Las FIRMAS ahora dependen del cruce con la tabla de historial para esa fecha
             firmado_desayuno: !!(adminMap[row.id] && adminMap[row.id]['DES']),
             firmado_comida: !!(adminMap[row.id] && adminMap[row.id]['COM']),
             firmado_merienda: !!(adminMap[row.id] && adminMap[row.id]['MER']),
